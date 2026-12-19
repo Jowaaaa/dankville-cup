@@ -1,4 +1,4 @@
-import { Match, Player, Standing, Tournament } from "@/types/tournament";
+import { LiveMatch, LiveTurn, Match, Player, Standing, Tournament } from "@/types/tournament";
 
 export function makeId(prefix: string) {
   return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
@@ -19,6 +19,42 @@ export function createMatches(players: Player[], phase: Match["phase"]): Match[]
     }
   }
   return matches;
+}
+
+export function createLiveMatch(matchId: string, matchIndex = 0, startingPlayer?: "one" | "two"): LiveMatch {
+  const starter = startingPlayer ?? (matchIndex % 2 === 0 ? "one" : "two");
+  return { matchId, legNumber: 1, legsWonOne: 0, legsWonTwo: 0, playerOneRemaining: 501, playerTwoRemaining: 501, currentPlayer: starter, matchStarter: starter, legStarter: starter, history: [] };
+}
+
+export function applyTurn(live: LiveMatch, score: number): LiveMatch {
+  const player = live.currentPlayer;
+  const before = player === "one" ? live.playerOneRemaining : live.playerTwoRemaining;
+  const bust = score > before || before - score === 1;
+  const after = bust ? before : before - score;
+  const turn: LiveTurn = { player, score, before, after, bust };
+  const history = [...live.history, turn];
+  if (after === 0) {
+    const legsWonOne = live.legsWonOne + (player === "one" ? 1 : 0);
+    const legsWonTwo = live.legsWonTwo + (player === "two" ? 1 : 0);
+    const nextStarter = live.legStarter === "one" ? "two" : "one";
+    return { ...live, history, legsWonOne, legsWonTwo, legNumber: live.legNumber + 1, playerOneRemaining: 501, playerTwoRemaining: 501, currentPlayer: nextStarter, legStarter: nextStarter };
+  }
+  return { ...live, history, ...(player === "one" ? { playerOneRemaining: after } : { playerTwoRemaining: after }), currentPlayer: player === "one" ? "two" : "one" };
+}
+
+export function undoTurn(live: LiveMatch): LiveMatch {
+  const history = live.history.slice(0, -1);
+  if (!history.length) return createLiveMatch(live.matchId, live.matchStarter === "one" ? 0 : 1);
+  let rebuilt = createLiveMatch(live.matchId, live.matchStarter === "one" ? 0 : 1);
+  for (const turn of history) rebuilt = applyTurn(rebuilt, turn.score);
+  return rebuilt;
+}
+
+export function liveMatchWinner(live: LiveMatch, bestOf: number) {
+  const needed = Math.ceil(bestOf / 2);
+  if (live.legsWonOne >= needed) return "one";
+  if (live.legsWonTwo >= needed) return "two";
+  return null;
 }
 
 export function standings(tournament: Tournament): Standing[] {

@@ -9,6 +9,27 @@ export type Match = {
   phase: "round-robin" | "semi-final" | "final";
 };
 
+export type LiveTurn = {
+  player: "one" | "two";
+  score: number;
+  before: number;
+  after: number;
+  bust: boolean;
+};
+
+export type LiveMatch = {
+  matchId: string;
+  legNumber: number;
+  legsWonOne: number;
+  legsWonTwo: number;
+  playerOneRemaining: number;
+  playerTwoRemaining: number;
+  currentPlayer: "one" | "two";
+  matchStarter: "one" | "two";
+  legStarter: "one" | "two";
+  history: LiveTurn[];
+};
+
 export type Player = { id: string; name: string };
 
 export type Tournament = {
@@ -21,6 +42,8 @@ export type Tournament = {
   roundRobinMatches: Match[];
   semiFinals: Match[];
   final: Match | null;
+  activeMatchIds: [string | null, string | null];
+  liveMatches: Record<string, LiveMatch>;
   createdAt: string;
 };
 
